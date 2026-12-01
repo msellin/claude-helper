@@ -95,7 +95,7 @@ def du_mb(path):
 # is not in git, so `worktree remove` would destroy it: it is backed up first, or the worktree goes to review.
 REGEN = {'node_modules', '.next', 'dist', 'build', '.turbo', '.cache', '__pycache__', '.venv', 'venv', 'coverage', '.pytest_cache',
          'target', '.gradle', '.nuxt', 'out', '.vite', '.parcel-cache', 'playwright-report', 'test-results', '.vercel', '.wrangler',
-         '.open-next', '.DS_Store', '.idea', 'tsconfig.tsbuildinfo', '.eslintcache', 'next-env.d.ts', '.test-dist'}
+         '.open-next', '.ruff_cache', '.mypy_cache', '.DS_Store', '.idea', 'tsconfig.tsbuildinfo', '.eslintcache', 'next-env.d.ts', '.test-dist'}
 BACKUP_CAP_MB = 5
 PROTECT = []  # substrings from worktrees.json {"protect": [...]}; set in main()
 
@@ -115,6 +115,8 @@ def ignored_extras(repo, path):
         q = p.rstrip('/')
         if not q or q.split('/')[-1] in REGEN or q.endswith(('.pyc', '.log', '.tsbuildinfo')):
             continue
+        if any(q.startswith(o + '/') for o in out) or any(part in REGEN for part in q.split('/')[:-1]):
+            continue  # inside a dir already listed, or inside a regenerable dir (git lists both when it has its own .gitignore)
         fp = os.path.join(path, q)
         if os.path.isfile(fp) and md5(fp) == md5(os.path.join(repo, q)):
             continue

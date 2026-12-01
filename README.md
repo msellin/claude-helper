@@ -85,7 +85,7 @@ Agents that work in git worktrees leave folders behind. `./claude-helper worktre
 - **archive**: has local-only work, idle 14 days
 - **review**: needs a human (locked, a process is running in it, too recent)
 
-`--apply` removes only the *removable* ones, with plain `git worktree remove`: no `--force`, and branches are kept. `--apply --archive` first backs up the archive tier to `~/.claude-helper/worktree-backups/`. Any worktree whose path appears in a launchd plist, the crontab or `protect` in the config is never touched. To run this weekly: `./claude-helper install --schedule-worktrees`.
+`--apply` removes only the *removable* ones, with plain `git worktree remove`: no `--force`, and branches are kept. `--apply --archive` first backs up the archive tier to `~/.claude-helper/worktree-backups/`. Any worktree whose path appears in a launchd plist, the crontab or `protect` in the config is never touched. To run it every day at 10:00: `./claude-helper install --schedule-worktrees`. Daily, not weekly: busy repos can add dozens of worktrees a day, and a weekly run lets tens of GB pile up in between. (The script keeps its old name, `worktrees-weekly.sh`, because installed launchd jobs point at it.)
 
 ## Develop
 

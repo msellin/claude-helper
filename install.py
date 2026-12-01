@@ -4,7 +4,7 @@
 Usage:
   python3 install.py                     add the guard hook to ~/.claude/settings.json, copy starter rules
   python3 install.py --schedule-digest   also run the weekly digest every Monday 08:00 (macOS launchd)
-  python3 install.py --schedule-worktrees  also run the weekly worktree cleanup, Sundays 10:00 (macOS launchd)
+  python3 install.py --schedule-worktrees  also run the worktree cleanup daily at 10:00 (macOS launchd)
   python3 install.py --uninstall         remove the hook and any claude-helper launchd jobs (keeps your data)
   python3 install.py --dry-run           show what would change
 
@@ -70,13 +70,14 @@ def strip_ours(s):
 
 def plist(label, args, weekday, hour, extra=''):
     a = ''.join(f'<string>{x}</string>' for x in args)
+    day = '' if weekday is None else f'<key>Weekday</key><integer>{weekday}</integer>'  # None = every day
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>Label</key><string>{label}</string>
   <key>ProgramArguments</key><array>{a}</array>
   <key>EnvironmentVariables</key><dict><key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string></dict>
-  <key>StartCalendarInterval</key><dict><key>Weekday</key><integer>{weekday}</integer><key>Hour</key><integer>{hour}</integer><key>Minute</key><integer>0</integer></dict>
+  <key>StartCalendarInterval</key><dict>{day}<key>Hour</key><integer>{hour}</integer><key>Minute</key><integer>0</integer></dict>
   <key>StandardOutPath</key><string>{HOME}/{label}.out</string>
   <key>StandardErrorPath</key><string>{HOME}/{label}.err</string>
   <key>Nice</key><integer>19</integer>{extra}
@@ -87,7 +88,7 @@ def plist(label, args, weekday, hour, extra=''):
 def schedule(label, args, weekday, hour, dry):
     if platform.system() != 'Darwin':
         print(f'{label}: scheduling is macOS-only; on Linux add a cron line instead: '
-              f'0 {hour} * * {weekday} {" ".join(args)}')
+              f'0 {hour} * * {"*" if weekday is None else weekday} {" ".join(args)}')
         return
     p = os.path.join(AGENTS, label + '.plist')
     print(f'schedule {label}: {p}')
@@ -144,7 +145,7 @@ def main():
     if a.schedule_digest:
         schedule('com.claude-helper.digest', [sys.executable, os.path.join(HERE, 'digest.py')], 1, 8, a.dry_run)
     if a.schedule_worktrees:
-        schedule('com.claude-helper.worktrees', ['/bin/bash', os.path.join(HERE, 'worktrees-weekly.sh')], 0, 10, a.dry_run)
+        schedule('com.claude-helper.worktrees', ['/bin/bash', os.path.join(HERE, 'worktrees-weekly.sh')], None, 10, a.dry_run)
     print('done. New Claude Code sessions pick up the hook. Try: ./claude-helper report')
 
 
