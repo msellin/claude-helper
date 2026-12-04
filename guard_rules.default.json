@@ -10,7 +10,10 @@
       "action": "warn",
       "mode": "shadow",
       "repeat_step": 50,
-      "message": "Context is ~{value}k tokens (limit {gte}k): every turn re-reads all of it. A handover note is at {handoff}. Finish the current step, add to that note anything a fresh session needs (decisions made, what is left, how to verify), then end your reply to the user with this exact line so they can paste it into a NEW session: Continue the work described in {handoff}"
+      "message": "Context is ~{value}k tokens (limit {gte}k): every turn re-reads all of it. A handover note is at {handoff}. Finish the current step, add to that note anything a fresh session needs (decisions made, what is left, how to verify), then end your reply to the user with this exact line so they can paste it into a NEW session: Continue the work described in {handoff}",
+      "skip_roles": [
+        "coordinator"
+      ]
     },
     {
       "id": "ctx-block",
@@ -22,10 +25,9 @@
       "tools": [
         "Agent",
         "WebSearch",
-        "WebFetch",
-        "SendMessage"
+        "WebFetch"
       ],
-      "message": "Context is ~{value}k tokens (hard limit {gte}k). New agents and web calls are blocked: write the handover file and start a fresh session."
+      "message": "Context is ~{value}k tokens (hard limit {gte}k). New agents and web calls are blocked: write the handover file and start a fresh session (or, as a worker, report HANDOVER to your coordinator; SendMessage stays allowed for that)."
     },
     {
       "id": "session-cost",
@@ -60,6 +62,48 @@
         "Agent"
       ],
       "message": "This Agent call sets no `model`, so it inherits the parent model (often Opus). Re-issue it with an explicit model: haiku for search/log reading, sonnet for coding/docs/tests, opus only for architecture/security/hard bugs."
+    },
+    {
+      "id": "coord-checkpoint",
+      "roles": [
+        "coordinator"
+      ],
+      "metric": "context_k",
+      "gte": 250,
+      "event": "PostToolUse",
+      "action": "warn",
+      "mode": "shadow",
+      "repeat_step": 50,
+      "message": "Context is ~{value}k tokens. You are this project's coordinator: do not hand over and do not start a successor. Update STATE.md now (decisions, live tasks, what waits on the owner, next tick); auto-compact will shrink your context and you continue in this same session."
+    },
+    {
+      "id": "coord-compacted",
+      "metric": "coord_compactions",
+      "gte": 1,
+      "event": "PostToolUse",
+      "action": "warn",
+      "mode": "shadow",
+      "repeat_step": 1,
+      "message": "Your context was just compacted. You are this project's coordinator: re-read STATE.md and ~/.claude-helper/coord/PLAYBOOK.md, then run `claude-helper coord status` before anything else."
+    },
+    {
+      "id": "spawn-outside-coordinator",
+      "metric": "spawn_outside_coordinator",
+      "gte": 1,
+      "event": "PostToolUse",
+      "action": "warn",
+      "mode": "shadow",
+      "message": "This project has a coordinator and it is not you. Tell it about the session you just started (goal, files) so it becomes a tracked task; next time ask the coordinator to start sessions."
+    },
+    {
+      "id": "handoff-unfilled",
+      "metric": "handoff_unfilled",
+      "gte": 5,
+      "event": "PostToolUse",
+      "action": "warn",
+      "mode": "shadow",
+      "repeat_step": 10,
+      "message": "The handover note {handoff} still has its placeholder. Before you stop, replace it with the decisions made, what is left and how to verify."
     }
   ]
 }

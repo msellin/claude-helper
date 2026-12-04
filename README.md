@@ -36,6 +36,7 @@ Optional: put it on your PATH with `ln -s "$PWD/claude-helper" /usr/local/bin/cl
 | `./claude-helper backtest --since 2026-01-01` | How often each rule *would* have fired on your history, and what share of cost came after the first firing. Use it to pick thresholds before you enforce anything. |
 | `./claude-helper events` | What the guard did in the last 7 days and whether it worked: how many calls sessions kept running after a context warning, how often a blocked command was sent again, how many handover notes were opened. |
 | `./claude-helper context` | Is the context limit in the right place? Per model: $ per call by 50k context bucket (without each session's start-up calls), what a fresh session costs, after how many calls a handover at 250/300/350k pays back, quality signals by context size (tool errors, re-edits of the session's own text, user corrections), desktop-app sessions by peak context and how they ended, and calls sessions kept making after crossing each size. |
+| `./claude-helper coord ...` | Opt-in protocol for many sessions: one coordinator per project that never starts a successor of itself, and tasks (goal, done condition, open items, history) that survive handovers. `coord status` shows what needs the coordinator. See [docs/coordination.md](docs/coordination.md). |
 | `./claude-helper digest` | Last 7 days vs the 7 before: cost, flags, cost per project, rule outcomes, rules that never fire. |
 | `./claude-helper compare my-changes.json` | Before/after metrics around the dates you changed something (a CLAUDE.md rule, a new hook). See `changes.example.json`. |
 | `./claude-helper worktrees` | Finds finished git worktrees that agents left behind. Read-only unless you add `--apply`. |
@@ -51,10 +52,12 @@ Rules live in `~/.claude-helper/guard_rules.json`; edit that file, not the one i
 | Rule | Fires when | Action |
 |---|---|---|
 | `ctx-warn` | context ≥ 250k tokens (again every +50k) | Writes a handover note to `~/.claude-helper/handoffs/` and tells the model to finish the step, complete the note and give you one line to paste into a fresh session |
-| `ctx-block` | context ≥ 400k | Blocks new Agent / WebSearch / WebFetch / SendMessage calls |
+| `ctx-block` | context ≥ 400k | Blocks new Agent / WebSearch / WebFetch calls. SendMessage stays allowed so a worker can still report its handover |
 | `session-cost` | session ≥ 10M weighted units | Warns: finish the step, then hand off |
 | `retry-loop` | the same Bash command runs a 3rd time with no file edit in between | Blocks it: read the error, change approach. Read-only commands (`ls`, `git status`, `mkdir -p` ...) never count, and an edit resets the count, so re-running tests after a fix is fine |
 | `agent-model` | an Agent call sets no `model` and its agent type doesn't pin one | Blocks it: pick haiku / sonnet / opus explicitly |
+| `handoff-unfilled` | the handover note still has its placeholder 5 calls after the warning | Warns: fill it in before stopping |
+| `coord-checkpoint`, `coord-compacted`, `spawn-outside-coordinator` | only for projects using `coord` | Coordinator: checkpoint instead of handing over, re-orient after a compaction; others: tell the coordinator about sessions they start ([docs/coordination.md](docs/coordination.md)) |
 
 **Measuring a rule's effect:** add `"holdout": 0.2` to an enforced rule and a fixed random 20% of sessions never see it (logged as mode `holdout`). `events` and `context` then compare warned sessions with that control group, which is the only unbiased way to see what a warning changes.
 
@@ -78,6 +81,7 @@ Claude Code hook event ──► guard.py ──► warn / block / log ──►
 | `prices.py` | list prices per model, for the estimated cost |
 | `outcomes.py` | did enforced rules change behaviour (used by `events` and `digest`) |
 | `ctxreport.py` | cost and quality by context size (used by `context`) |
+| `coord.py`, `templates/` | coordinator registry and task files; playbook and worker brief templates |
 | `backtest.py`, `compare.py`, `digest.py` | rule replay, before/after, weekly digest |
 | `worktrees.py`, `worktrees-weekly.sh` | git worktree audit and cleanup |
 

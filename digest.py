@@ -85,6 +85,11 @@ try:  # worktree section is best effort: a slow or failing scan must not break t
         out += [''] + wt.stdout.rstrip().splitlines()
 except (subprocess.TimeoutExpired, OSError):
     pass
+try:  # coordination section is best effort, like the worktree one
+    from coord import audit, render_audit
+    out += [''] + render_audit(audit(a.days), md=True).splitlines()
+except BaseException:
+    pass
 top = rep['top_sessions'][:3]
 out += ['', '## Costliest sessions (all time)'] + [f"- {s['project']}: ${s.get('usd', 0):.2f}, {s['calls']} calls" for s in top]
 md = '\n'.join(out) + '\n'
