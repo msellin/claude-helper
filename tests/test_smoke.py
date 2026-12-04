@@ -107,6 +107,38 @@ class Smoke(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn('ctx-warn', r.stdout)
 
+    def test_holdout_sessions_are_logged_but_not_warned(self):
+        rule = dict(id='ctx-warn', handoff=True, metric='context_k', gte=250, event='PostToolUse', action='warn', mode='enforce',
+                    holdout=1.0, message='see {handoff}')
+        r = self.guard('PostToolUse', 'Bash', {'command': 'ls'}, [rule])
+        self.assertEqual(r.stdout.strip(), '')
+        home = self.env['CLAUDE_HELPER_HOME']
+        self.assertEqual([json.loads(l)['mode'] for l in open(os.path.join(home, 'events.jsonl'))], ['holdout'])
+        self.assertFalse(os.path.exists(os.path.join(home, 'handoffs')))
+
+    def test_context_report(self):
+        proj = os.path.dirname(self.transcript)
+        lines = [{'type': 'user', 'timestamp': '2026-01-01T09:00:00Z', 'message': {'content': 'fix it'}}]
+        for i in range(30):
+            m = msg(i, 100_000 + i * 10_000, 'Edit', {'file_path': '/x/a.py', 'old_string': 'x' * 30 if i else 'a' * 30,
+                                                        'new_string': 'x' * 30}, model='claude-opus-5-5')
+            lines.append(m)
+            if i == 20:
+                lines.append({'type': 'user', 'timestamp': '2026-01-01T09:30:00Z', 'message': {'content': 'no, I said the other file'}})
+        with open(os.path.join(proj, 's2.jsonl'), 'w') as f:
+            f.writelines(json.dumps(l, separators=(',', ':')) + '\n' for l in lines)
+        for p in (os.path.join(proj, 's2.jsonl'), self.transcript):
+            os.utime(p)                                          # inside the --days window
+        self.env.update(CLAUDE_PROJECTS=os.path.join(self.tmp, 'projects'), CLAUDE_DESKTOP_SESSIONS=os.path.join(self.tmp, 'app'))
+        out = os.path.join(self.tmp, 'ctx.json')
+        r = self.py('ctxreport.py', '--days', '3650', '--skip', '2', '--json', out)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('quality by context', r.stdout)
+        q = json.load(open(out))['qual']
+        self.assertEqual(sum(b.get('corrections', 0) for b in q.values()), 1)
+        self.assertEqual(sum(b.get('rework', 0) for b in q.values()), 29)       # every re-edit rewrites its own text
+        self.assertEqual(sum(b['n'] for b in json.load(open(out))['cost']['opus-5-5'].values()), 28)
+
     def test_default_rules_are_all_shadow(self):
         rules = json.load(open(os.path.join(ROOT, 'guard_rules.default.json')))['rules']
         self.assertTrue(rules and all(r['mode'] == 'shadow' for r in rules))

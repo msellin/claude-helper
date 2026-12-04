@@ -4,6 +4,7 @@
   claude-helper report [--root DIR]     analyse your transcripts -> ~/.claude-helper/report.json + daily summary
   claude-helper backtest [--since DATE] how often each guard rule would have fired on your history
   claude-helper events [--days 7]       what the guard did and whether it worked (calls after a warning, re-blocks)
+  claude-helper context [--days 35]     cost and quality by context size per model: where should the context limit be?
   claude-helper digest                  weekly Markdown digest -> ~/.claude-helper/digests/<date>.md
   claude-helper compare CHANGES.json    before/after metrics around dates you changed something
   claude-helper worktrees [--apply]     find (and optionally remove) finished git worktrees
@@ -59,6 +60,8 @@ def main():
     if cmd == 'events':
         events(int(rest[rest.index('--days') + 1]) if '--days' in rest else 7)
         return 0
+    if cmd == 'context':
+        return run('ctxreport.py', *rest)
     if cmd == 'digest':
         return run('digest.py', *rest)
     if cmd == 'compare':

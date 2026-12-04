@@ -4,7 +4,8 @@
 Rules: $CLAUDE_HELPER_RULES, else ~/.claude-helper/guard_rules.json (your copy, made by install.py),
 else the bundled guard_rules.default.json. Each rule: metric, threshold (gte), event, action
 (warn = inject context after a tool call; block = deny the tool call with a reason), mode (shadow = log only,
-enforce = act), optional tools, repeat_step. Every firing is appended to $CLAUDE_HELPER_HOME/events.jsonl
+enforce = act), optional tools, repeat_step, holdout (share of sessions an enforced rule leaves alone, logged
+as mode "holdout", so its effect can be measured against a control group). Every firing is appended to $CLAUDE_HELPER_HOME/events.jsonl
 (default ~/.claude-helper) so rules can later be judged on data (compare.py). A guard never breaks a session:
 any error exits silently.
 Metrics: context_k (last usage record), session_weighted_M (incremental, approx input-token equivalents),
@@ -208,11 +209,14 @@ def main():
         if not step and r.get('mode', 'enforce') == 'shadow' and last is not None:
             continue                            # shadow block rules log once per session, not on every call
         st['fired'][r['id']] = v
-        hp = handoff(d['transcript_path'], sid, v) if r.get('handoff') and d.get('transcript_path') else None
+        mode = r.get('mode', 'enforce')
+        if mode == 'enforce' and r.get('holdout') and int(hashlib.md5((sid + r['id']).encode()).hexdigest()[:8], 16) < r['holdout'] * 2**32:
+            mode = 'holdout'                    # a fixed random share of sessions never sees this rule: the control group
+        enforced = mode == 'enforce'
+        hp = handoff(d['transcript_path'], sid, v) if r.get('handoff') and enforced and d.get('transcript_path') else None
         msg = r['message'].format(value=round(v), gte=r['gte'], handoff=hp or '(no transcript)')
-        enforced = r.get('mode', 'enforce') == 'enforce'
         log(dict(ts=time.time(), session=sid, rule=r['id'], metric=r['metric'], value=round(v, 2), action=r['action'],
-                 mode=r.get('mode', 'enforce'), tool=tool,
+                 mode=mode, tool=tool,
                  detail=(ti.get('command') or '')[:160] if tool == 'Bash' else None))
         if enforced:
             if r['action'] == 'block':

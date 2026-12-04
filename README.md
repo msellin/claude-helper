@@ -35,6 +35,7 @@ Optional: put it on your PATH with `ln -s "$PWD/claude-helper" /usr/local/bin/cl
 | `./claude-helper report` | Daily table for the last 8 days: calls, estimated API cost, cost per commit, Opus share of cost, weighted tokens, cache hit, average context, % of calls above 250k context, commits. Plus your costliest sessions. Full JSON in `~/.claude-helper/report.json`. A few GB of transcripts takes a minute or two. |
 | `./claude-helper backtest --since 2026-01-01` | How often each rule *would* have fired on your history, and what share of cost came after the first firing. Use it to pick thresholds before you enforce anything. |
 | `./claude-helper events` | What the guard did in the last 7 days and whether it worked: how many calls sessions kept running after a context warning, how often a blocked command was sent again, how many handover notes were opened. |
+| `./claude-helper context` | Is the context limit in the right place? Per model: $ per call by 50k context bucket (without each session's start-up calls), what a fresh session costs, after how many calls a handover at 250/300/350k pays back, quality signals by context size (tool errors, re-edits of the session's own text, user corrections), desktop-app sessions by peak context and how they ended, and calls sessions kept making after crossing each size. |
 | `./claude-helper digest` | Last 7 days vs the 7 before: cost, flags, cost per project, rule outcomes, rules that never fire. |
 | `./claude-helper compare my-changes.json` | Before/after metrics around the dates you changed something (a CLAUDE.md rule, a new hook). See `changes.example.json`. |
 | `./claude-helper worktrees` | Finds finished git worktrees that agents left behind. Read-only unless you add `--apply`. |
@@ -55,6 +56,8 @@ Rules live in `~/.claude-helper/guard_rules.json`; edit that file, not the one i
 | `retry-loop` | the same Bash command runs a 3rd time with no file edit in between | Blocks it: read the error, change approach. Read-only commands (`ls`, `git status`, `mkdir -p` ...) never count, and an edit resets the count, so re-running tests after a fix is fine |
 | `agent-model` | an Agent call sets no `model` and its agent type doesn't pin one | Blocks it: pick haiku / sonnet / opus explicitly |
 
+**Measuring a rule's effect:** add `"holdout": 0.2` to an enforced rule and a fixed random 20% of sessions never see it (logged as mode `holdout`). `events` and `context` then compare warned sessions with that control group, which is the only unbiased way to see what a warning changes.
+
 **Recommended rollout:** leave everything in `shadow` for a week, run `./claude-helper backtest` and `events`, then set `"mode": "enforce"` on the rules whose firings were real waste. After that, `events` shows whether each enforced rule changes what the model does. Full rule format: [docs/rules.md](docs/rules.md).
 
 ## How it works
@@ -74,6 +77,7 @@ Claude Code hook event ──► guard.py ──► warn / block / log ──►
 | `tokwaste.py` | transcript analyser |
 | `prices.py` | list prices per model, for the estimated cost |
 | `outcomes.py` | did enforced rules change behaviour (used by `events` and `digest`) |
+| `ctxreport.py` | cost and quality by context size (used by `context`) |
 | `backtest.py`, `compare.py`, `digest.py` | rule replay, before/after, weekly digest |
 | `worktrees.py`, `worktrees-weekly.sh` | git worktree audit and cleanup |
 

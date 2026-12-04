@@ -46,15 +46,18 @@ def compute(days):
     for rule, es in sorted(by.items()):
         enforced = [e for e in es if e.get('mode', 'enforce') == 'enforce']
         out['rules'][rule] = r = dict(fires=len(es), sessions=len({e['session'] for e in es}), enforced=len(enforced))
-        if rule == 'ctx-warn' and enforced:
-            first = {}
-            for e in enforced:
-                first.setdefault(e['session'], e['ts'])
-            after = [calls_after(paths[s], t) for s, t in first.items() if s in paths]
-            if after:
-                r.update(warned_sessions=len(after), calls_after_median=S.median(after),
-                         stopped_within_10_pct=round(100 * sum(a <= 10 for a in after) / len(after)),
-                         kept_going_50_pct=round(100 * sum(a > 50 for a in after) / len(after)))
+        held = [e for e in es if e.get('mode') == 'holdout']
+        r['holdout'] = len({e['session'] for e in held})
+        if rule == 'ctx-warn' and (enforced or held):
+            for key, group in (('', enforced), ('holdout_', held)):
+                first = {}
+                for e in group:
+                    first.setdefault(e['session'], e['ts'])
+                after = [calls_after(paths[s], t) for s, t in first.items() if s in paths]
+                if after:
+                    r.update({key + 'warned_sessions': len(after), key + 'calls_after_median': S.median(after),
+                              key + 'stopped_within_10_pct': round(100 * sum(a <= 10 for a in after) / len(after)),
+                              key + 'kept_going_50_pct': round(100 * sum(a > 50 for a in after) / len(after))})
         if rule == 'retry-loop' and enforced:
             seen = C.Counter((e['session'], e.get('detail')) for e in enforced)
             r['reblocked_same_command'] = sum(n - 1 for n in seen.values())
@@ -82,6 +85,9 @@ def render(o, md=False):
         if 'calls_after_median' in r:
             eff = (f"after the warning: median {r['calls_after_median']:.0f} more calls, {r['stopped_within_10_pct']}% stopped within 10, "
                    f"{r['kept_going_50_pct']}% kept going past 50")
+            if 'holdout_calls_after_median' in r:
+                eff += (f"; holdout (not warned, {r['holdout_warned_sessions']} sessions): median "
+                        f"{r['holdout_calls_after_median']:.0f}, {r['holdout_stopped_within_10_pct']}% within 10")
         elif 'reblocked_same_command' in r:
             eff = f"{r['reblocked_same_command']} times the model re-sent a command that was just blocked"
         elif not r['enforced']:
