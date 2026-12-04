@@ -253,7 +253,7 @@ def cmd_claim(a, pid, root):
         if c.get('sid') and c['sid'] != a.session and not a.takeover:
             idle, _ = session_info(c['sid'])
             if idle is not None and idle < ACTIVE_S:
-                sys.exit(f"refused: session {c['sid']} is this project's coordinator and was active {idle / 60:.0f} min ago. "
+                sys.exit(f"refused: session {app_name(c['sid']) or c['sid']} is this project's coordinator and was active {idle / 60:.0f} min ago. "
                          'If that is you, you are still the coordinator: nothing to do (after a compaction, run `coord status`). '
                          'Otherwise message it, or run `coord claim --takeover` if it is gone.')
         if c.get('sid'):

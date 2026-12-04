@@ -18,6 +18,7 @@ sessions that never use it behave exactly as before.
 | Type | What happens |
 |---|---|
 | `/coordinate` | this session becomes the project's coordinator. The first time, it takes over the work in flight as tasks, tells running workers to join, and archives finished sessions |
+| `/coordinate` in a session when the project already has a coordinator | the session asks the coordinator to take it on (what it works on, branch, what is left) and joins the task it is given |
 | `/coordinate T3` | this session works on task T3 (the coordinator puts this line in the workers it starts) |
 | `/coordinate status` | who coordinates, the tasks and their open items, what needs attention |
 
