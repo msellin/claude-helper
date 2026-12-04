@@ -24,6 +24,8 @@ cd claude-helper && ./claude-helper install
 ./claude-helper install --schedule-digest
 ```
 
+Add `--skills` to get the `/coordinate` and `/coord-join` skills in `~/.claude/skills` (see [docs/coordination.md](docs/coordination.md)).
+
 This schedules a weekly Markdown digest, Mondays 08:00 (macOS launchd; on Linux it prints a cron line for you to add). To remove everything: `./claude-helper uninstall` (your data in `~/.claude-helper` is kept).
 
 Optional: put it on your PATH with `ln -s "$PWD/claude-helper" /usr/local/bin/claude-helper`.

@@ -47,6 +47,7 @@ class Coord(unittest.TestCase):
 
     def claim_as(self, sid, *extra):
         r = self.coord('claim', *extra)
+        self.claim_out = r.stdout
         self.hook(sid, 'Bash', {'command': 'claude-helper coord claim'}, {'stdout': r.stdout})
         return r
 
@@ -57,6 +58,7 @@ class Coord(unittest.TestCase):
     def test_claim_is_recorded_by_the_guard_and_a_second_claim_is_refused(self):
         self.claim_as('coord-1')
         self.assertEqual(self.registry()['coordinator']['sid'], 'coord-1')
+        self.assertIn('First claim in this project', self.claim_out)
         r = self.coord('claim', ok=False)
         self.assertNotEqual(r.returncode, 0)
         self.assertIn('refused', r.stderr)

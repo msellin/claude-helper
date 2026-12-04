@@ -269,6 +269,22 @@ def cmd_claim(a, pid, root):
     print(f"Playbook: {os.path.join(COORD, 'PLAYBOOK.md')}. Worker brief template: {os.path.join(COORD, 'WORKER-BRIEF.md')}.")
     if not a.session:
         print('(The guard hook records this session id. Without it, run again with --session <your session id>.)')
+    if not task_ids(pid):
+        print(FIRST_RUN)
+
+
+FIRST_RUN = """
+First claim in this project. Do this now:
+1. Read the playbook, then fill in STATE.md: goals, decisions, what waits on the owner, next tick.
+2. Take over the work in flight as tasks: for each piece of work (running worker sessions, open items from earlier
+   handovers, anything you were tracking) run `claude-helper coord task new "title" --done "checkable condition" --item ...`.
+   Keep each task's open items on that task; do not merge tasks to tidy up.
+3. Tell every running worker session (SendMessage, or ask the owner to paste it): its task id, that its first step is
+   `claude-helper coord join T<n>`, that it reports to you with STATUS DONE / BLOCKED / HANDOVER, and that it must not
+   start new sessions.
+4. Archive sessions that are finished with nothing unpushed; list for the owner anything you are unsure about.
+5. Run `claude-helper coord status`, then tick every 30-60 min (/loop) as the playbook says.
+Reply to the owner with: tasks created, sessions messaged, what you archived, what you need from them."""
 
 
 def cmd_join(a, pid, root):

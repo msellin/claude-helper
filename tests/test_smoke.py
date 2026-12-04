@@ -17,7 +17,7 @@ class Smoke(unittest.TestCase):
         self.tmp = tempfile.mkdtemp()
         self.env = dict(os.environ, CLAUDE_HELPER_HOME=os.path.join(self.tmp, 'home'),
                         CLAUDE_SETTINGS=os.path.join(self.tmp, 'settings.json'),
-                        CLAUDE_HELPER_LAUNCHAGENTS=os.path.join(self.tmp, 'LaunchAgents'))
+                        CLAUDE_HELPER_LAUNCHAGENTS=os.path.join(self.tmp, 'LaunchAgents'), CLAUDE_SKILLS_DIR=os.path.join(self.tmp, 'skills'))
         self.env.pop('CLAUDE_HELPER_OFF', None)
         self.env.pop('CLAUDE_HELPER_RULES', None)
         self.env.pop('CLAUDE_PROJECTS', None)
@@ -138,6 +138,16 @@ class Smoke(unittest.TestCase):
         self.assertEqual(sum(b.get('corrections', 0) for b in q.values()), 1)
         self.assertEqual(sum(b.get('rework', 0) for b in q.values()), 29)       # every re-edit rewrites its own text
         self.assertEqual(sum(b['n'] for b in json.load(open(out))['cost']['opus-5-5'].values()), 28)
+
+    def test_skills_install_and_uninstall_keep_user_edits(self):
+        skills = self.env['CLAUDE_SKILLS_DIR']
+        self.assertEqual(self.py('install.py', '--skills').returncode, 0)
+        self.assertTrue(os.path.exists(os.path.join(skills, 'coordinate', 'SKILL.md')))
+        edited = os.path.join(skills, 'coord-join', 'SKILL.md')
+        open(edited, 'a').write('my note\n')
+        self.assertEqual(self.py('install.py', '--uninstall').returncode, 0)
+        self.assertFalse(os.path.exists(os.path.join(skills, 'coordinate')))
+        self.assertTrue(os.path.exists(edited))
 
     def test_default_rules_are_all_shadow(self):
         rules = json.load(open(os.path.join(ROOT, 'guard_rules.default.json')))['rules']

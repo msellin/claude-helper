@@ -5,6 +5,7 @@ Usage:
   python3 install.py                     add the guard hook to ~/.claude/settings.json, copy starter rules
   python3 install.py --schedule-digest   also run the weekly digest every Monday 08:00 (macOS launchd)
   python3 install.py --schedule-worktrees  also run the worktree cleanup daily at 10:00 (macOS launchd)
+  python3 install.py --skills            also add the /coordinate and /coord-join skills to ~/.claude/skills
   python3 install.py --uninstall         remove the hook and any claude-helper launchd jobs (keeps your data)
   python3 install.py --dry-run           show what would change
 
@@ -19,6 +20,7 @@ SETTINGS = os.path.expanduser(os.getenv('CLAUDE_SETTINGS', '~/.claude/settings.j
 GUARD = os.path.join(HERE, 'guard.py')
 CMD = f'python3 -I {GUARD}' if ' ' not in GUARD else f'python3 -I "{GUARD}"'
 EVENTS = ('PreToolUse', 'PostToolUse')
+SKILLS = os.path.expanduser(os.getenv('CLAUDE_SKILLS_DIR', '~/.claude/skills'))
 AGENTS = os.path.expanduser(os.getenv('CLAUDE_HELPER_LAUNCHAGENTS', '~/Library/LaunchAgents'))
 
 
@@ -113,10 +115,38 @@ def unschedule(dry):
                 os.remove(os.path.join(AGENTS, n))
 
 
+def ours_skills():
+    src = os.path.join(HERE, 'skills')
+    return [(os.path.join(src, n, 'SKILL.md'), os.path.join(SKILLS, n, 'SKILL.md')) for n in sorted(os.listdir(src))]
+
+
+def add_skills(dry):
+    for src, dst in ours_skills():
+        if os.path.exists(dst) and open(dst).read() != open(src).read():
+            print(f'skill: keeping your edited {dst}')
+            continue
+        print(f'skill: {dst}')
+        if not dry:
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.copy(src, dst)
+
+
+def remove_skills(dry):
+    """Remove our skills, but only copies the user has not edited."""
+    for src, dst in ours_skills():
+        if os.path.exists(dst) and open(dst).read() == open(src).read():
+            print(f'remove skill {dst}')
+            if not dry:
+                os.remove(dst)
+                if not os.listdir(os.path.dirname(dst)):
+                    os.rmdir(os.path.dirname(dst))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--uninstall', action='store_true')
     ap.add_argument('--schedule-digest', action='store_true')
+    ap.add_argument('--skills', action='store_true')
     ap.add_argument('--schedule-worktrees', action='store_true')
     ap.add_argument('--dry-run', action='store_true')
     a = ap.parse_args()
@@ -127,6 +157,7 @@ def main():
         n = strip_ours(s)
         save_settings(s, a.dry_run)
         unschedule(a.dry_run)
+        remove_skills(a.dry_run)
         print(f'removed {n} hook entr{"y" if n == 1 else "ies"}; your data in {HOME} is kept (delete it by hand if you want)')
         return
     strip_ours(s)  # re-adding keeps the command path current if the repo moved
@@ -142,6 +173,8 @@ def main():
             shutil.copy(os.path.join(HERE, 'guard_rules.default.json'), mine)
     else:
         print(f'rules: keeping your existing {mine}')
+    if a.skills:
+        add_skills(a.dry_run)
     if a.schedule_digest:
         schedule('com.claude-helper.digest', [sys.executable, os.path.join(HERE, 'digest.py')], 1, 8, a.dry_run)
     if a.schedule_worktrees:

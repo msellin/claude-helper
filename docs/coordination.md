@@ -12,6 +12,15 @@ things tend to go wrong:
 `claude-helper coord` is a small, opt-in protocol against these. Nothing happens until a session runs `coord claim`, and
 sessions that never use it behave exactly as before.
 
+## Quick start
+Install the skills once: `./claude-helper install --skills`. Then:
+
+- in the session that should coordinate, type **`/coordinate`**. It claims the project and, the first time, takes over
+  the work in flight as tasks, tells running workers to join, and archives finished sessions;
+- in a worker session, type **`/coord-join T3`** (the coordinator does this for the workers it starts).
+
+Without the skills, the same works by telling a session "run `claude-helper coord claim` and do what it says".
+
 ## The protocol
 1. **One coordinator per project, for its whole life.** It runs `claude-helper coord claim` once. It never starts a
    successor of itself: at large context it updates `STATE.md` and lets auto-compact run, keeping its session id, its
