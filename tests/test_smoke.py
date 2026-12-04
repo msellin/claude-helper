@@ -141,13 +141,15 @@ class Smoke(unittest.TestCase):
 
     def test_skills_install_and_uninstall_keep_user_edits(self):
         skills = self.env['CLAUDE_SKILLS_DIR']
-        self.assertEqual(self.py('install.py', '--skills').returncode, 0)
-        self.assertTrue(os.path.exists(os.path.join(skills, 'coordinate', 'SKILL.md')))
-        edited = os.path.join(skills, 'coord-join', 'SKILL.md')
-        open(edited, 'a').write('my note\n')
+        self.assertEqual(self.py('install.py').returncode, 0)
+        skill = os.path.join(skills, 'coordinate', 'SKILL.md')
+        self.assertTrue(os.path.exists(skill))
         self.assertEqual(self.py('install.py', '--uninstall').returncode, 0)
         self.assertFalse(os.path.exists(os.path.join(skills, 'coordinate')))
-        self.assertTrue(os.path.exists(edited))
+        self.py('install.py')
+        open(skill, 'a').write('my note\n')
+        self.assertEqual(self.py('install.py', '--uninstall').returncode, 0)
+        self.assertTrue(os.path.exists(skill))                               # edited copies are the user's
 
     def test_default_rules_are_all_shadow(self):
         rules = json.load(open(os.path.join(ROOT, 'guard_rules.default.json')))['rules']

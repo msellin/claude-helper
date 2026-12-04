@@ -13,13 +13,15 @@ things tend to go wrong:
 sessions that never use it behave exactly as before.
 
 ## Quick start
-Install the skills once: `./claude-helper install --skills`. Then:
+`./claude-helper install` adds one skill, `/coordinate`. Then, in any session:
 
-- in the session that should coordinate, type **`/coordinate`**. It claims the project and, the first time, takes over
-  the work in flight as tasks, tells running workers to join, and archives finished sessions;
-- in a worker session, type **`/coord-join T3`** (the coordinator does this for the workers it starts).
+| Type | What happens |
+|---|---|
+| `/coordinate` | this session becomes the project's coordinator. The first time, it takes over the work in flight as tasks, tells running workers to join, and archives finished sessions |
+| `/coordinate T3` | this session works on task T3 (the coordinator puts this line in the workers it starts) |
+| `/coordinate status` | who coordinates, the tasks and their open items, what needs attention |
 
-Without the skills, the same works by telling a session "run `claude-helper coord claim` and do what it says".
+Without the skill, the same works by telling a session "run `claude-helper coord claim` and do what it says".
 
 ## The protocol
 1. **One coordinator per project, for its whole life.** It runs `claude-helper coord claim` once. It never starts a

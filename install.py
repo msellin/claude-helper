@@ -2,10 +2,10 @@
 """Install or remove the claude-helper guard hook in Claude Code.
 
 Usage:
-  python3 install.py                     add the guard hook to ~/.claude/settings.json, copy starter rules
+  python3 install.py                     add the guard hook to ~/.claude/settings.json, copy starter rules, add /coordinate
   python3 install.py --schedule-digest   also run the weekly digest every Monday 08:00 (macOS launchd)
   python3 install.py --schedule-worktrees  also run the worktree cleanup daily at 10:00 (macOS launchd)
-  python3 install.py --skills            also add the /coordinate and /coord-join skills to ~/.claude/skills
+  python3 install.py --no-skills         don't add the /coordinate skill to ~/.claude/skills (added by default)
   python3 install.py --uninstall         remove the hook and any claude-helper launchd jobs (keeps your data)
   python3 install.py --dry-run           show what would change
 
@@ -146,7 +146,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--uninstall', action='store_true')
     ap.add_argument('--schedule-digest', action='store_true')
-    ap.add_argument('--skills', action='store_true')
+    ap.add_argument('--no-skills', action='store_true')
     ap.add_argument('--schedule-worktrees', action='store_true')
     ap.add_argument('--dry-run', action='store_true')
     a = ap.parse_args()
@@ -173,7 +173,7 @@ def main():
             shutil.copy(os.path.join(HERE, 'guard_rules.default.json'), mine)
     else:
         print(f'rules: keeping your existing {mine}')
-    if a.skills:
+    if not a.no_skills:
         add_skills(a.dry_run)
     if a.schedule_digest:
         schedule('com.claude-helper.digest', [sys.executable, os.path.join(HERE, 'digest.py')], 1, 8, a.dry_run)

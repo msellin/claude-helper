@@ -3,7 +3,10 @@
 Copy, fill in, and send as the new session's first prompt. Edit this file to fit your project.
 
 ---
-You are a worker on task **{T-id}: {title}**. First run `claude-helper coord join {T-id}` and read the task file it prints.
+/coordinate {T-id}
+
+You are a worker on task **{T-id}: {title}**. (Without the /coordinate skill: first run `claude-helper coord join {T-id}`
+and read the task file it prints.)
 
 - **Goal:** {one goal}
 - **Done when:** {a checkable condition}
